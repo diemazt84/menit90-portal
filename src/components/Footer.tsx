@@ -34,7 +34,7 @@ export default function Footer() {
         </div>
 
         <div className="mt-8 border-t border-slate-800/80 pt-6 text-center text-xs text-slate-500">
-          © {new Date().getFullYear()} Menit 90+4 Media. Hak Cipta Dilindungi Undang-Undang.
+          © 2026 Menit 90+4 Media. Hak Cipta Dilindungi Undang-Undang.
         </div>
       </div>
     </footer>
