@@ -1,69 +1,165 @@
-import Image from "next/image";
+import Link from 'next/link';
+import { supabase, Article } from '@/lib/supabase';
+import AdBanner from '@/components/AdBanner';
+import { Calendar, PlayCircle } from 'lucide-react';
 
-export default function Home() {
+interface HomeProps {
+  searchParams: Promise<{ category?: string }>;
+}
+
+export default async function HomePage({ searchParams }: HomeProps) {
+  const params = await searchParams;
+  const selectedCategory = params.category;
+
+  let query = supabase
+    .from('articles')
+    .select('*')
+    .eq('status', 'published')
+    .order('created_at', { ascending: false })
+    .limit(24);
+
+  if (selectedCategory && selectedCategory !== 'Semua') {
+    query = query.eq('category', selectedCategory);
+  }
+
+  const { data: articles, error } = await query;
+  const list: Article[] = articles || [];
+  const hero = list[0];
+  const rest = list.slice(1);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+    <div>
+      {/* Filter Kategori Mobile/Desktop */}
+      <div className="mb-6 flex flex-wrap items-center gap-2">
+        {['Semua', 'Liga Inggris', 'Liga Champions', 'Liga Indonesia', 'Timnas', 'Eropa'].map((cat) => {
+          const active = (!selectedCategory && cat === 'Semua') || selectedCategory === cat;
+          return (
+            <Link
+              key={cat}
+              href={cat === 'Semua' ? '/' : `/?category=${encodeURIComponent(cat)}`}
+              className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                active
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100'
+              }`}
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+              {cat}
+            </Link>
+          );
+        })}
+      </div>
+
+      {error && (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          Gagal memuat berita: {error.message}
+        </div>
+      )}
+
+      {!error && list.length === 0 && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center shadow-sm">
+          <h2 className="text-lg font-bold text-slate-800">Belum Ada Artikel Terbit</h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Jalankan bot video editor lokal Anda untuk menerbitkan berita dan video Shorts pertama secara otomatis.
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      )}
+
+      {/* Berita Utama (Hero Card) */}
+      {hero && (
+        <Link
+          href={`/artikel/${hero.slug}`}
+          className="group mb-8 grid overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:shadow-md md:grid-cols-12"
+        >
+          <div className="relative aspect-video bg-slate-900 md:col-span-7 md:aspect-auto">
+            {hero.thumbnail_url ? (
+              <img
+                src={hero.thumbnail_url}
+                alt={hero.title}
+                className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+              />
+            ) : (
+              <div className="flex h-64 items-center justify-center text-slate-500">Menit 90+4</div>
+            )}
+            {hero.youtube_video_id && (
+              <span className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-full bg-red-600/95 px-3 py-1 text-xs font-bold text-white shadow">
+                <PlayCircle className="h-3.5 w-3.5" /> Video Shorts Tersedia
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-col justify-center p-6 md:col-span-5 md:p-8">
+            <div className="mb-3 flex items-center gap-2.5">
+              <span className="rounded-md bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800">
+                {hero.category}
+              </span>
+              <span className="flex items-center gap-1 text-xs text-slate-400">
+                <Calendar className="h-3.5 w-3.5" />
+                {new Date(hero.created_at).toLocaleDateString('id-ID', {
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric',
+                })}
+              </span>
+            </div>
+
+            <h1 className="text-2xl font-extrabold leading-snug text-slate-900 transition group-hover:text-emerald-600">
+              {hero.title}
+            </h1>
+            <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-slate-600">{hero.excerpt}</p>
+            <span className="mt-5 inline-block text-xs font-bold uppercase tracking-wider text-emerald-600">
+              Baca Analisis Lengkap →
+            </span>
+          </div>
+        </Link>
+      )}
+
+      {/* Slot Iklan Leaderboard Beranda */}
+      <AdBanner format="horizontal" label="Advertisement" />
+
+      {/* Grid Artikel Terbaru */}
+      {rest.length > 0 && (
+        <div>
+          <h2 className="mb-4 text-lg font-extrabold text-slate-900">Berita & Ulasan Terbaru</h2>
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {rest.map((item) => (
+              <Link
+                key={item.id}
+                href={`/artikel/${item.slug}`}
+                className="group flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+              >
+                <div className="relative aspect-video bg-slate-900">
+                  {item.thumbnail_url && (
+                    <img
+                      src={item.thumbnail_url}
+                      alt={item.title}
+                      className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                    />
+                  )}
+                  <span className="absolute left-3 top-3 rounded bg-slate-950/80 px-2.5 py-0.5 text-[11px] font-bold text-emerald-400 backdrop-blur-sm">
+                    {item.category}
+                  </span>
+                </div>
+
+                <div className="flex flex-1 flex-col p-5">
+                  <h3 className="line-clamp-2 text-base font-bold leading-snug text-slate-900 group-hover:text-emerald-600">
+                    {item.title}
+                  </h3>
+                  <p className="mt-2 line-clamp-2 flex-1 text-xs leading-relaxed text-slate-500">
+                    {item.excerpt}
+                  </p>
+                  <div className="mt-4 border-t border-slate-100 pt-3 text-[11px] text-slate-400">
+                    {new Date(item.created_at).toLocaleDateString('id-ID', {
+                      day: 'numeric',
+                      month: 'long',
+                      year: 'numeric',
+                    })}
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
         </div>
-      </main>
+      )}
     </div>
   );
 }
