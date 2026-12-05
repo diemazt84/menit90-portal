@@ -6,13 +6,28 @@ import Footer from '@/components/Footer';
 
 const inter = Inter({ subsets: ['latin'] });
 
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://menit90-portal.vercel.app';
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: {
     default: 'Menit 90+4 | Berita Sepak Bola, Analisis Taktik & Sorotan Laga',
     template: '%s | Menit 90+4',
   },
   description:
     'Portal berita sepak bola terkini, ulasan pertandingan Liga Inggris, Liga Champions, Liga Indonesia, dan analisis taktik singkat.',
+  openGraph: {
+    type: 'website',
+    locale: 'id_ID',
+    siteName: 'Menit 90+4',
+    title: 'Menit 90+4 | Berita Sepak Bola, Analisis Taktik & Sorotan Laga',
+    description:
+      'Portal berita sepak bola terkini, ulasan pertandingan Liga Inggris, Liga Champions, Liga Indonesia, dan analisis taktik singkat.',
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
 };
 
 export default function RootLayout({

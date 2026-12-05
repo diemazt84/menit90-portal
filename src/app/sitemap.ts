@@ -1,39 +1,39 @@
-import type { MetadataRoute } from 'next';
+import { MetadataRoute } from 'next';
 import { supabase } from '@/lib/supabase';
 
-export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://menit90-portal.vercel.app';
+const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://menit90-portal.vercel.app';
 
-  const staticRoutes: MetadataRoute.Sitemap = [
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const staticPages: MetadataRoute.Sitemap = [
     {
-      url: baseUrl,
+      url: BASE_URL,
       lastModified: new Date(),
       changeFrequency: 'hourly',
-      priority: 1,
+      priority: 1.0,
     },
     {
-      url: `${baseUrl}/about`,
+      url: `${BASE_URL}/tentang-kami`,
       lastModified: new Date(),
       changeFrequency: 'monthly',
       priority: 0.5,
     },
     {
-      url: `${baseUrl}/contact`,
+      url: `${BASE_URL}/kebijakan-privasi`,
       lastModified: new Date(),
       changeFrequency: 'monthly',
       priority: 0.5,
     },
     {
-      url: `${baseUrl}/privacy-policy`,
+      url: `${BASE_URL}/disclaimer`,
       lastModified: new Date(),
       changeFrequency: 'monthly',
-      priority: 0.3,
+      priority: 0.5,
     },
     {
-      url: `${baseUrl}/disclaimer`,
+      url: `${BASE_URL}/kontak`,
       lastModified: new Date(),
       changeFrequency: 'monthly',
-      priority: 0.3,
+      priority: 0.5,
     },
   ];
 
@@ -41,14 +41,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     .from('articles')
     .select('slug, created_at')
     .eq('status', 'published')
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false })
+    .limit(500);
 
-  const articleRoutes: MetadataRoute.Sitemap = (articles || []).map((article) => ({
-    url: `${baseUrl}/artikel/${article.slug}`,
-    lastModified: new Date(article.created_at),
+  const articlePages: MetadataRoute.Sitemap = (articles || []).map((item) => ({
+    url: `${BASE_URL}/artikel/${item.slug}`,
+    lastModified: new Date(item.created_at),
     changeFrequency: 'weekly',
     priority: 0.8,
   }));
 
-  return [...staticRoutes, ...articleRoutes];
+  return [...staticPages, ...articlePages];
 }

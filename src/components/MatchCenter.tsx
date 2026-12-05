@@ -66,6 +66,14 @@ function getRatingColor(rating?: number) {
   return 'bg-rose-500';
 }
 
+function formatPitchName(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/);
+  if (parts.length <= 1) return fullName;
+  const firstInitial = parts[0][0];
+  const lastName = parts.slice(1).join(' ');
+  return `${firstInitial}. ${lastName}`;
+}
+
 function TeamBadge({
   logo,
   shortName,
@@ -168,8 +176,11 @@ function PlayerNode({ player, teamColor }: { player: PlayerItem; teamColor: stri
         )}
       </div>
 
-      <span className="mt-1 max-w-[82px] truncate rounded bg-black/30 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-        {player.number} {player.name}
+      <span
+        title={`${player.number} ${player.name}`}
+        className="mt-1 max-w-[115px] truncate rounded bg-black/35 px-1.5 py-0.5 text-[10px] font-semibold text-white sm:max-w-[130px]"
+      >
+        {player.number} {formatPitchName(player.name)}
       </span>
     </div>
   );

@@ -7,6 +7,13 @@ interface HomeProps {
   searchParams: Promise<{ category?: string }>;
 }
 
+function getThumbClassName(url?: string | null): string {
+  const isYoutubeThumb = Boolean(url && url.includes('img.youtube.com'));
+  return isYoutubeThumb
+    ? 'h-full w-full scale-[1.85] object-cover object-center transition duration-300 group-hover:scale-[1.95]'
+    : 'h-full w-full object-cover object-center transition duration-300 group-hover:scale-105';
+}
+
 export default async function HomePage({ searchParams }: HomeProps) {
   const params = await searchParams;
   const selectedCategory = params.category;
@@ -70,18 +77,18 @@ export default async function HomePage({ searchParams }: HomeProps) {
           href={`/artikel/${hero.slug}`}
           className="group mb-8 grid overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:shadow-md md:grid-cols-12"
         >
-          <div className="relative aspect-video bg-slate-900 md:col-span-7 md:aspect-auto">
+          <div className="relative aspect-video overflow-hidden bg-slate-900 md:col-span-7 md:aspect-auto md:min-h-[320px]">
             {hero.thumbnail_url ? (
               <img
                 src={hero.thumbnail_url}
                 alt={hero.title}
-                className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                className={getThumbClassName(hero.thumbnail_url)}
               />
             ) : (
               <div className="flex h-64 items-center justify-center text-slate-500">Menit 90+4</div>
             )}
             {hero.youtube_video_id && (
-              <span className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-full bg-red-600/95 px-3 py-1 text-xs font-bold text-white shadow">
+              <span className="absolute bottom-3 left-3 z-10 flex items-center gap-1.5 rounded-full bg-red-600/95 px-3 py-1 text-xs font-bold text-white shadow">
                 <PlayCircle className="h-3.5 w-3.5" /> Video Shorts Tersedia
               </span>
             )}
@@ -127,15 +134,19 @@ export default async function HomePage({ searchParams }: HomeProps) {
                 href={`/artikel/${item.slug}`}
                 className="group flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
               >
-                <div className="relative aspect-video bg-slate-900">
-                  {item.thumbnail_url && (
+                <div className="relative aspect-video overflow-hidden bg-slate-900">
+                  {item.thumbnail_url ? (
                     <img
                       src={item.thumbnail_url}
                       alt={item.title}
-                      className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                      className={getThumbClassName(item.thumbnail_url)}
                     />
+                  ) : (
+                    <div className="flex h-full items-center justify-center text-xs text-slate-500">
+                      Menit 90+4
+                    </div>
                   )}
-                  <span className="absolute left-3 top-3 rounded bg-slate-950/80 px-2.5 py-0.5 text-[11px] font-bold text-emerald-400 backdrop-blur-sm">
+                  <span className="absolute left-3 top-3 z-10 rounded bg-slate-950/80 px-2.5 py-0.5 text-[11px] font-bold text-emerald-400 backdrop-blur-sm">
                     {item.category}
                   </span>
                 </div>
