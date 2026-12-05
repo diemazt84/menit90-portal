@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import type { MatchData } from '@/components/MatchCenter';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -19,4 +20,5 @@ export interface Article {
   status: string;
   views: number;
   created_at: string;
+  match_data?: MatchData | null;
 }

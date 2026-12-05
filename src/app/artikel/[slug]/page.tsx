@@ -5,6 +5,7 @@ import remarkGfm from 'remark-gfm';
 import { supabase, Article } from '@/lib/supabase';
 import AdBanner from '@/components/AdBanner';
 import { ArrowLeft, Calendar, Tag } from 'lucide-react';
+import MatchCenter from '@/components/MatchCenter';
 
 interface ArticlePageProps {
   params: Promise<{ slug: string }>;
@@ -94,6 +95,9 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
             </div>
           </div>
         )}
+
+	{/* Match Center Interaktif (Skor, Timeline, Lineup Lapangan, Stats) */}
+        {item.match_data && <MatchCenter data={item.match_data} />}
 
         {/* Isi Artikel Markdown + Tabel Statistik */}
         <div className="prose prose-slate max-w-none leading-relaxed prose-headings:mt-8 prose-headings:border-b prose-headings:border-slate-100 prose-headings:pb-2 prose-headings:font-extrabold prose-headings:text-slate-900 prose-p:my-4 prose-p:text-slate-700 prose-li:my-1 prose-blockquote:border-emerald-500 prose-blockquote:bg-emerald-50/50 prose-blockquote:py-1 prose-blockquote:px-4 prose-blockquote:rounded-r-lg">
