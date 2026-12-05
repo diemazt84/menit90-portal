@@ -1,9 +1,11 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { supabase, Article } from '@/lib/supabase';
 import AdBanner from '@/components/AdBanner';
 import { ArrowLeft, Calendar, Tag } from 'lucide-react';
+import MatchCenter from '@/components/MatchCenter';
 
 interface ArticlePageProps {
   params: Promise<{ slug: string }>;
@@ -40,7 +42,7 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
   return (
     <div className="grid gap-10 lg:grid-cols-12">
       {/* Kolom Artikel Utama */}
-      <article className="lg:col-span-8">
+      <article className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8 lg:col-span-8">
         <Link
           href="/"
           className="mb-5 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 transition hover:text-emerald-600"
@@ -68,7 +70,7 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
         </h1>
 
         {item.excerpt && (
-          <p className="mt-4 border-l-4 border-emerald-500 bg-slate-100/80 p-4 text-sm font-medium leading-relaxed text-slate-700">
+          <p className="mt-4 rounded-r-xl border-l-4 border-emerald-500 bg-slate-50 p-4 text-sm font-medium leading-relaxed text-slate-700">
             {item.excerpt}
           </p>
         )}
@@ -94,9 +96,12 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
           </div>
         )}
 
-        {/* Isi Artikel Markdown */}
-        <div className="prose prose-slate max-w-none leading-relaxed prose-headings:mt-6 prose-headings:font-extrabold prose-headings:text-slate-900 prose-p:my-4 prose-p:text-slate-700">
-          <ReactMarkdown>{item.content}</ReactMarkdown>
+	{/* Match Center Interaktif (Skor, Timeline, Lineup Lapangan, Stats) */}
+        {item.match_data && <MatchCenter data={item.match_data} />}
+
+        {/* Isi Artikel Markdown + Tabel Statistik */}
+        <div className="prose prose-slate max-w-none leading-relaxed prose-headings:mt-8 prose-headings:border-b prose-headings:border-slate-100 prose-headings:pb-2 prose-headings:font-extrabold prose-headings:text-slate-900 prose-p:my-4 prose-p:text-slate-700 prose-li:my-1 prose-blockquote:border-emerald-500 prose-blockquote:bg-emerald-50/50 prose-blockquote:py-1 prose-blockquote:px-4 prose-blockquote:rounded-r-lg">
+          <ReactMarkdown remarkPlugins={[remarkGfm]}>{item.content}</ReactMarkdown>
         </div>
 
         {/* Tags */}
@@ -106,7 +111,7 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
             {item.tags.map((tag) => (
               <span
                 key={tag}
-                className="rounded-full bg-slate-200/70 px-3 py-1 text-xs font-medium text-slate-700"
+                className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700"
               >
                 #{tag}
               </span>
