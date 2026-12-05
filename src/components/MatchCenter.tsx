@@ -182,18 +182,27 @@ function BenchPlayerRow({ player }: { player: PlayerItem }) {
   return (
     <div className="flex items-center justify-between gap-2 rounded-lg bg-black/25 px-3 py-2">
       <div className="flex min-w-0 items-center gap-2.5">
-        {hasPhoto ? (
-          <img
-            src={player.photo}
-            alt={player.name}
-            onError={() => setImgError(true)}
-            className="h-8 w-8 shrink-0 rounded-full border border-white/25 bg-slate-800 object-cover object-top"
-          />
-        ) : (
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-[10px] font-bold text-slate-300">
-            {player.number}
-          </div>
-        )}
+        <div className="relative shrink-0">
+          {hasPhoto ? (
+            <img
+              src={player.photo}
+              alt={player.name}
+              onError={() => setImgError(true)}
+              className="h-8 w-8 rounded-full border border-white/25 bg-slate-800 object-cover object-top"
+            />
+          ) : (
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-[10px] font-bold text-slate-300">
+              {player.number}
+            </div>
+          )}
+
+          {player.yellowCard && (
+            <span className="absolute -right-1 -top-1 h-3 w-2 rounded-[2px] border border-black/30 bg-amber-400 shadow" />
+          )}
+          {player.redCard && (
+            <span className="absolute -right-1 -top-1 h-3 w-2 rounded-[2px] border border-black/30 bg-rose-600 shadow" />
+          )}
+        </div>
 
         <div className="min-w-0">
           <p className="truncate font-bold text-white">
