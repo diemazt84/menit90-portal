@@ -5,7 +5,10 @@ import { useState } from 'react';
 export interface PlayerItem {
   number: number;
   name: string;
+<<<<<<< HEAD
   photo?: string;
+=======
+>>>>>>> 5c00b385ece9947b7c92460dd725dce9f0e055d6
   rating?: number;
   goal?: boolean;
   yellowCard?: boolean;
@@ -65,6 +68,7 @@ function getRatingColor(rating?: number) {
 }
 
 function PlayerNode({ player, teamColor }: { player: PlayerItem; teamColor: string }) {
+<<<<<<< HEAD
   const [imgError, setImgError] = useState(false);
   const hasPhoto = Boolean(player.photo) && !imgError;
 
@@ -87,6 +91,18 @@ function PlayerNode({ player, teamColor }: { player: PlayerItem; teamColor: stri
             {player.number}
           </div>
         )}
+=======
+  return (
+    <div className="z-10 flex flex-col items-center text-center">
+      <div className="relative">
+        {/* Lingkaran Jersey/Avatar */}
+        <div
+          className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-white/85 text-xs font-extrabold text-white shadow-md sm:h-11 sm:w-11"
+          style={{ backgroundColor: teamColor }}
+        >
+          {player.number}
+        </div>
+>>>>>>> 5c00b385ece9947b7c92460dd725dce9f0e055d6
 
         {/* Badge Pergantian Keluar (Panah Merah) */}
         {player.subOut && (
@@ -125,13 +141,18 @@ function PlayerNode({ player, teamColor }: { player: PlayerItem; teamColor: stri
         )}
       </div>
 
+<<<<<<< HEAD
       <span className="mt-1 max-w-[82px] truncate rounded bg-black/30 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+=======
+      <span className="mt-1 max-w-[82px] truncate rounded bg-black/25 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+>>>>>>> 5c00b385ece9947b7c92460dd725dce9f0e055d6
         {player.number} {player.name}
       </span>
     </div>
   );
 }
 
+<<<<<<< HEAD
 function BenchPlayerRow({ player }: { player: PlayerItem }) {
   const [imgError, setImgError] = useState(false);
   const hasPhoto = Boolean(player.photo) && !imgError;
@@ -179,6 +200,8 @@ function BenchPlayerRow({ player }: { player: PlayerItem }) {
   );
 }
 
+=======
+>>>>>>> 5c00b385ece9947b7c92460dd725dce9f0e055d6
 export default function MatchCenter({ data }: { data: MatchData }) {
   const [activeTab, setActiveTab] = useState<'timeline' | 'lineups' | 'stats'>('lineups');
 
@@ -331,7 +354,11 @@ export default function MatchCenter({ data }: { data: MatchData }) {
         </div>
       )}
 
+<<<<<<< HEAD
       {/* ==================== TAB 2: LINEUPS (Lapangan Hijau + Foto Pemain) ==================== */}
+=======
+      {/* ==================== TAB 2: LINEUPS (Lapangan Hijau + Garis Lapangan) ==================== */}
+>>>>>>> 5c00b385ece9947b7c92460dd725dce9f0e055d6
       {activeTab === 'lineups' && (
         <div className="p-4 sm:p-5">
           <div className="overflow-hidden rounded-xl border border-emerald-950 bg-[#43754f] shadow-inner">
@@ -351,13 +378,23 @@ export default function MatchCenter({ data }: { data: MatchData }) {
 
             {/* Setengah Lapangan Atas (Home) */}
             <div className="relative space-y-5 border-b-2 border-white/25 px-2 py-6">
+<<<<<<< HEAD
               <div className="pointer-events-none absolute left-1/2 top-0 h-20 w-44 -translate-x-1/2 border-b-2 border-x-2 border-white/20" />
+=======
+              {/* Garis Kotak Penalti Atas */}
+              <div className="pointer-events-none absolute left-1/2 top-0 h-20 w-44 -translate-x-1/2 border-b-2 border-x-2 border-white/20" />
+              {/* Setengah Lingkaran Tengah Atas */}
+>>>>>>> 5c00b385ece9947b7c92460dd725dce9f0e055d6
               <div className="pointer-events-none absolute bottom-0 left-1/2 h-12 w-24 -translate-x-1/2 rounded-t-full border-t-2 border-x-2 border-white/20" />
 
               {(data.homeTeam.lineup || []).map((row, rIdx) => (
                 <div key={rIdx} className="flex items-center justify-around gap-1">
                   {row.map((player, pIdx) => (
+<<<<<<< HEAD
                     <PlayerNode key="{pIdx}" player="{player}" teamColor="{homeColor}"/>
+=======
+                    <PlayerNode key={pIdx} player={player} teamColor={homeColor} />
+>>>>>>> 5c00b385ece9947b7c92460dd725dce9f0e055d6
                   ))}
                 </div>
               ))}
@@ -365,13 +402,23 @@ export default function MatchCenter({ data }: { data: MatchData }) {
 
             {/* Setengah Lapangan Bawah (Away) */}
             <div className="relative space-y-5 px-2 py-6">
+<<<<<<< HEAD
               <div className="pointer-events-none absolute left-1/2 top-0 h-12 w-24 -translate-x-1/2 rounded-b-full border-b-2 border-x-2 border-white/20" />
+=======
+              {/* Setengah Lingkaran Tengah Bawah */}
+              <div className="pointer-events-none absolute left-1/2 top-0 h-12 w-24 -translate-x-1/2 rounded-b-full border-b-2 border-x-2 border-white/20" />
+              {/* Garis Kotak Penalti Bawah */}
+>>>>>>> 5c00b385ece9947b7c92460dd725dce9f0e055d6
               <div className="pointer-events-none absolute bottom-0 left-1/2 h-20 w-44 -translate-x-1/2 border-t-2 border-x-2 border-white/20" />
 
               {[...(data.awayTeam.lineup || [])].reverse().map((row, rIdx) => (
                 <div key={rIdx} className="flex items-center justify-around gap-1">
                   {row.map((player, pIdx) => (
+<<<<<<< HEAD
                     <PlayerNode key="{pIdx}" player="{player}" teamColor="{awayColor}"/>
+=======
+                    <PlayerNode key={pIdx} player={player} teamColor={awayColor} />
+>>>>>>> 5c00b385ece9947b7c92460dd725dce9f0e055d6
                   ))}
                 </div>
               ))}
@@ -401,6 +448,7 @@ export default function MatchCenter({ data }: { data: MatchData }) {
             </div>
 
             <div className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-2">
+<<<<<<< HEAD
               <div className="space-y-2">
                 {(data.homeTeam.bench || []).map((b, idx) => (
                   <BenchPlayerRow key="{idx}" player="{b}"/>
@@ -410,6 +458,61 @@ export default function MatchCenter({ data }: { data: MatchData }) {
               <div className="space-y-2">
                 {(data.awayTeam.bench || []).map((b, idx) => (
                   <BenchPlayerRow key="{idx}" player="{b}"/>
+=======
+              {/* Bench Home */}
+              <div className="space-y-2">
+                {(data.homeTeam.bench || []).map((b, idx) => (
+                  <div
+                    key={idx}
+                    className="flex items-center justify-between gap-2 rounded-lg bg-black/25 px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-bold text-white">
+                        #{b.number} {b.name}
+                      </p>
+                      <p className="text-[11px] text-emerald-400">
+                        {b.subIn ? `↑ ${b.subIn}` : <span className="text-slate-400">{b.position || 'Cadangan'}</span>}
+                      </p>
+                    </div>
+                    {b.rating && (
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold text-white ${getRatingColor(
+                          b.rating
+                        )}`}
+                      >
+                        {b.rating.toFixed(1)}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {/* Bench Away */}
+              <div className="space-y-2">
+                {(data.awayTeam.bench || []).map((b, idx) => (
+                  <div
+                    key={idx}
+                    className="flex items-center justify-between gap-2 rounded-lg bg-black/25 px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-bold text-white">
+                        #{b.number} {b.name}
+                      </p>
+                      <p className="text-[11px] text-emerald-400">
+                        {b.subIn ? `↑ ${b.subIn}` : <span className="text-slate-400">{b.position || 'Cadangan'}</span>}
+                      </p>
+                    </div>
+                    {b.rating && (
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold text-white ${getRatingColor(
+                          b.rating
+                        )}`}
+                      >
+                        {b.rating.toFixed(1)}
+                      </span>
+                    )}
+                  </div>
+>>>>>>> 5c00b385ece9947b7c92460dd725dce9f0e055d6
                 ))}
               </div>
             </div>
