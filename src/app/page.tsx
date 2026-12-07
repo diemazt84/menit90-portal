@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { supabase, Article } from '@/lib/supabase';
 import AdBanner from '@/components/AdBanner';
+import LiveScoreWidget from '@/components/LiveScoreWidget';
 import { Calendar, PlayCircle } from 'lucide-react';
 
 interface HomeProps {
