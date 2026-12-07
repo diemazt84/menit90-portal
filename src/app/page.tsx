@@ -7,6 +7,18 @@ interface HomeProps {
   searchParams: Promise<{ category?: string }>;
 }
 
+const CATEGORIES = [
+  'Semua',
+  'Liga Inggris',
+  'Liga Indonesia',
+  'Liga Champions',
+  'Timnas',
+  'Liga Spanyol',
+  'Liga Italia',
+  'Liga Jerman',
+  'Liga Prancis',
+];
+
 function getThumbClassName(url?: string | null): string {
   const isYoutubeThumb = Boolean(url && url.includes('img.youtube.com'));
   return isYoutubeThumb
@@ -37,14 +49,14 @@ export default async function HomePage({ searchParams }: HomeProps) {
   return (
     <div>
       {/* Filter Kategori Mobile/Desktop */}
-      <div className="mb-6 flex flex-wrap items-center gap-2">
-        {['Semua', 'Liga Inggris', 'Liga Champions', 'Liga Indonesia', 'Timnas', 'Eropa'].map((cat) => {
+      <div className="mb-6 flex items-center gap-2 overflow-x-auto pb-2 sm:flex-wrap sm:overflow-visible sm:pb-0">
+        {CATEGORIES.map((cat) => {
           const active = (!selectedCategory && cat === 'Semua') || selectedCategory === cat;
           return (
             <Link
               key={cat}
               href={cat === 'Semua' ? '/' : `/?category=${encodeURIComponent(cat)}`}
-              className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+              className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition ${
                 active
                   ? 'bg-emerald-600 text-white shadow-sm'
                   : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100'
@@ -64,9 +76,11 @@ export default async function HomePage({ searchParams }: HomeProps) {
 
       {!error && list.length === 0 && (
         <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center shadow-sm">
-          <h2 className="text-lg font-bold text-slate-800">Belum Ada Artikel Terbit</h2>
+          <h2 className="text-lg font-bold text-slate-800">
+            Belum Ada Artikel Terbit{selectedCategory && selectedCategory !== 'Semua' ? ` di Kategori ${selectedCategory}` : ''}
+          </h2>
           <p className="mt-1 text-sm text-slate-500">
-            Jalankan bot video editor lokal Anda untuk menerbitkan berita dan video Shorts pertama secara otomatis.
+            Jalankan bot video editor lokal Anda untuk menerbitkan berita dan video Shorts secara otomatis.
           </p>
         </div>
       )}

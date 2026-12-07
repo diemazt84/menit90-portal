@@ -15,14 +15,14 @@ export const metadata: Metadata = {
     template: '%s | Menit 90+4',
   },
   description:
-    'Portal berita sepak bola terkini, ulasan pertandingan Liga Inggris, Liga Champions, Liga Indonesia, dan analisis taktik singkat.',
+    'Portal berita sepak bola terkini, ulasan pertandingan Liga Inggris, Liga Indonesia, Liga Champions, Timnas, Liga Spanyol, Liga Italia, Liga Jerman, dan Liga Prancis.',
   openGraph: {
     type: 'website',
     locale: 'id_ID',
     siteName: 'Menit 90+4',
     title: 'Menit 90+4 | Berita Sepak Bola, Analisis Taktik & Sorotan Laga',
     description:
-      'Portal berita sepak bola terkini, ulasan pertandingan Liga Inggris, Liga Champions, Liga Indonesia, dan analisis taktik singkat.',
+      'Portal berita sepak bola terkini, ulasan pertandingan Liga Inggris, Liga Indonesia, Liga Champions, Timnas, Liga Spanyol, Liga Italia, Liga Jerman, dan Liga Prancis.',
   },
   robots: {
     index: true,
