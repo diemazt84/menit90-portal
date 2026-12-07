@@ -39,7 +39,7 @@ export default function Navbar() {
         </nav>
 
         <a
-          href="https://www.youtube.com"
+          href="https://www.youtube.com/channel/UC992TMfKtMwAhmyplVMzVUA"
           target="_blank"
           rel="noopener noreferrer"
           className="flex shrink-0 items-center gap-1.5 rounded-full bg-red-600 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-red-500"

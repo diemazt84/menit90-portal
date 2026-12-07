@@ -137,6 +137,9 @@ export default async function HomePage({ searchParams }: HomeProps) {
       {/* Slot Iklan Leaderboard Beranda */}
       <AdBanner format="horizontal" label="Advertisement" />
 
+      {/* Widget Live Score & Jadwal 6 Liga */}
+      <LiveScoreWidget />
+
       {/* Grid Artikel Terbaru */}
       {rest.length > 0 && (
         <div>
