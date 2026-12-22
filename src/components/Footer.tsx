@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Tv } from 'lucide-react';
 
 export default function Footer() {
   return (
@@ -18,6 +19,15 @@ export default function Footer() {
           <Link href="/kontak" className="transition hover:text-emerald-600">
             Kontak
           </Link>
+          <a
+            href="https://www.youtube.com/@menit90plus4"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-1 font-bold text-red-600 transition hover:text-red-500"
+          >
+            <Tv className="h-3.5 w-3.5" />
+            YouTube
+          </a>
         </nav>
       </div>
     </footer>
