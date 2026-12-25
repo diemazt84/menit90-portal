@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Tv, Newspaper, Activity, Info } from 'lucide-react';
+import { Tv, Newspaper, Activity, Trophy, Info } from 'lucide-react';
 
 export default function Navbar() {
   return (
@@ -30,6 +30,13 @@ export default function Navbar() {
           >
             <Activity className="h-4 w-4" />
             Live Score
+          </Link>
+          <Link
+            href="/klasemen"
+            className="flex items-center gap-1.5 transition hover:text-emerald-400"
+          >
+            <Trophy className="h-4 w-4" />
+            Klasemen
           </Link>
           <Link
             href="/tentang-kami"
