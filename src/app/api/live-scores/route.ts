@@ -23,13 +23,13 @@ export interface LeagueGroup {
 }
 
 const LEAGUES = [
-  { code: 'idn.1', country: 'Indonesia', name: 'BRI Super League', flag: '🇮🇩' },
-  { code: 'eng.1', country: 'Inggris', name: 'Premier League', flag: '🏴' },
-  { code: 'ita.1', country: 'Italia', name: 'Serie A', flag: '🇮🇹' },
-  { code: 'esp.1', country: 'Spanyol', name: 'La Liga', flag: '🇪🇸' },
-  { code: 'ger.1', country: 'Jerman', name: 'Bundesliga', flag: '🇩🇪' },
-  { code: 'fra.1', country: 'Prancis', name: 'Ligue 1', flag: '🇫🇷' },
-  { code: 'ned.1', country: 'Belanda', name: 'Eredivisie', flag: '🇳🇱' },
+  { code: 'idn.1', country: 'Indonesia', name: 'BRI Super League', flag: 'IDN' },
+  { code: 'eng.1', country: 'Inggris', name: 'Premier League', flag: 'ENG' },
+  { code: 'ita.1', country: 'Italia', name: 'Serie A', flag: 'ITA' },
+  { code: 'esp.1', country: 'Spanyol', name: 'La Liga', flag: 'ESP' },
+  { code: 'ger.1', country: 'Jerman', name: 'Bundesliga', flag: 'GER' },
+  { code: 'fra.1', country: 'Prancis', name: 'Ligue 1', flag: 'FRA' },
+  { code: 'ned.1', country: 'Belanda', name: 'Eredivisie', flag: 'NED' },
 ];
 
 export async function GET(request: Request) {

@@ -43,7 +43,6 @@ export default function LiveScoreWidget() {
     setLoading(true);
     fetchScores(selectedDate.param);
 
-    // Auto-refresh setiap 45 detik jika melihat pertandingan hari ini
     if (dayOffset === 0) {
       const interval = setInterval(() => fetchScores(selectedDate.param), 45000);
       return () => clearInterval(interval);
@@ -66,11 +65,14 @@ export default function LiveScoreWidget() {
     .filter((lg) => lg.matches.length > 0);
 
   return (
-    <section className="mb-8 overflow-hidden rounded-2xl border border-slate-800 bg-[#0b1622] text-slate-100 shadow-lg">
+    <section
+      id="live-score"
+      className="mb-8 scroll-mt-20 overflow-hidden rounded-2xl border border-slate-800 bg-[#0b1622] text-slate-100 shadow-lg"
+    >
       {/* Header Bar & Filter Tab */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-[#0f1e2e] px-4 py-3">
         <div className="flex items-center gap-2">
-          <span className="flex h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse" />
+          <span className="flex h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-400" />
           <h2 className="text-sm font-extrabold uppercase tracking-wider text-white">
             Live Score & Jadwal Liga
           </h2>
@@ -119,8 +121,8 @@ export default function LiveScoreWidget() {
         </div>
       </div>
 
-      {/* Daftar Liga & Pertandingan */}
-      <div className="divide-y divide-slate-800/80">
+      {/* Daftar Liga & Pertandingan (Scrollable) */}
+      <div className="max-h-[420px] divide-y divide-slate-800/80 overflow-y-auto">
         {loading && (
           <div className="flex items-center justify-center gap-2 py-8 text-xs text-slate-400">
             <RefreshCw className="h-4 w-4 animate-spin text-emerald-400" />
@@ -129,8 +131,20 @@ export default function LiveScoreWidget() {
         )}
 
         {!loading && filteredLeagues.length === 0 && (
-          <div className="py-8 text-center text-xs text-slate-400">
-            Tidak ada jadwal atau hasil pertandingan pada filter tanggal ini.
+          <div className="flex flex-col items-center justify-center gap-2.5 py-8 text-center text-xs text-slate-400">
+            <p>Tidak ada jadwal atau hasil pertandingan pada filter tanggal ini.</p>
+            {dayOffset === 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setFilterTab('all');
+                  setDayOffset(1);
+                }}
+                className="rounded-lg bg-sky-600/20 px-3 py-1.5 text-xs font-bold text-sky-400 transition hover:bg-sky-600/30"
+              >
+                Lihat Jadwal Besok →
+              </button>
+            )}
           </div>
         )}
 
@@ -139,10 +153,10 @@ export default function LiveScoreWidget() {
             const isClosed = Boolean(collapsed[lg.code]);
             return (
               <div key={lg.code}>
-                {/* Header Liga (Mirip Flashscore) */}
+                {/* Header Liga */}
                 <div
                   onClick={() => toggleCollapse(lg.code)}
-                  className="flex cursor-pointer items-center justify-between bg-[#13263a] px-4 py-2 transition hover:bg-[#183049]"
+                  className="sticky top-0 z-10 flex cursor-pointer items-center justify-between bg-[#13263a] px-4 py-2 transition hover:bg-[#183049]"
                 >
                   <div className="flex items-center gap-2.5">
                     <Star
@@ -154,7 +168,9 @@ export default function LiveScoreWidget() {
                         favorites[lg.code] ? 'fill-amber-400 text-amber-400' : 'text-slate-400'
                       }`}
                     />
-                    <span className="text-base">{lg.flag}</span>
+                    <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wider text-emerald-400">
+                      {lg.flag}
+                    </span>
                     <span className="text-xs font-extrabold tracking-wide text-white">
                       {lg.country}: <span className="font-semibold text-slate-200">{lg.name}</span>
                     </span>
@@ -183,7 +199,6 @@ export default function LiveScoreWidget() {
                           key={m.id}
                           className="flex items-center justify-between px-4 py-2.5 transition hover:bg-slate-800/40"
                         >
-                          {/* Kiri: Bintang + Status + Tim */}
                           <div className="flex items-center gap-3">
                             <button
                               type="button"
@@ -209,7 +224,6 @@ export default function LiveScoreWidget() {
                             </div>
 
                             <div className="space-y-1">
-                              {/* Tim Tuan Rumah */}
                               <div className="flex items-center gap-2">
                                 {m.homeLogo ? (
                                   <img src={m.homeLogo} alt={m.homeName} className="h-4 w-4 object-contain" />
@@ -231,7 +245,6 @@ export default function LiveScoreWidget() {
                                 )}
                               </div>
 
-                              {/* Tim Tamu */}
                               <div className="flex items-center gap-2">
                                 {m.awayLogo ? (
                                   <img src={m.awayLogo} alt={m.awayName} className="h-4 w-4 object-contain" />
@@ -255,7 +268,6 @@ export default function LiveScoreWidget() {
                             </div>
                           </div>
 
-                          {/* Kanan: Skor */}
                           <div className="space-y-1 pr-2 text-right font-mono text-xs">
                             <div
                               className={`${
