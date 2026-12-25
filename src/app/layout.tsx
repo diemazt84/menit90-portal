@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
 import Navbar from '@/components/Navbar';
@@ -9,6 +9,12 @@ const inter = Inter({ subsets: ['latin'] });
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.menit90plus4.my.id';
 
+export const viewport: Viewport = {
+  themeColor: '#0f172a',
+  width: 'device-width',
+  initialScale: 1,
+};
+
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
@@ -17,6 +23,11 @@ export const metadata: Metadata = {
   },
   description:
     'Portal berita sepak bola terkini, ulasan pertandingan Liga Inggris, Liga Indonesia, Liga Champions, Timnas, Liga Spanyol, Liga Italia, Liga Jerman, dan Liga Prancis.',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'Menit 90+4',
+  },
   openGraph: {
     type: 'website',
     locale: 'id_ID',
