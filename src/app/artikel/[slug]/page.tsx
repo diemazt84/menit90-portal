@@ -75,6 +75,17 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
           </p>
         )}
 
+        {/* Thumbnail / Foto Utama Artikel */}
+        {item.thumbnail_url && (
+          <div className="my-6 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-sm">
+            <img
+              src={item.thumbnail_url}
+              alt={item.title}
+              className="max-h-[450px] w-full object-cover"
+            />
+          </div>
+        )}
+
         {/* Slot Iklan Atas Artikel */}
         <AdBanner format="horizontal" label="Advertisement" />
 
@@ -96,7 +107,7 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
           </div>
         )}
 
-	{/* Match Center Interaktif (Skor, Timeline, Lineup Lapangan, Stats) */}
+        {/* Match Center Interaktif (Skor, Timeline, Lineup Lapangan, Stats) */}
         {item.match_data && <MatchCenter data={item.match_data} />}
 
         {/* Isi Artikel Markdown + Tabel Statistik */}
