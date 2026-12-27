@@ -74,6 +74,35 @@ function formatPitchName(fullName: string): string {
   return `${firstInitial}. ${lastName}`;
 }
 
+/**
+ * Memastikan susunan baris pemain di lapangan selalu sesuai dengan string formasi
+ * (contoh: "4-2-3-1" => [1 GK, 4 Bek, 2 DM, 3 AM/Sayap, 1 Striker]).
+ */
+function normalizeLineupByFormation(lineup: PlayerItem[][], formation?: string): PlayerItem[][] {
+  if (!lineup || lineup.length === 0) return [];
+  const flatPlayers = lineup.flat().filter(Boolean);
+  if (flatPlayers.length !== 11 || !formation) return lineup;
+
+  const counts = formation
+    .trim()
+    .split('-')
+    .map((n) => parseInt(n, 10))
+    .filter((n) => !Number.isNaN(n) && n > 0);
+
+  const totalOutfield = counts.reduce((acc, n) => acc + n, 0);
+  if (totalOutfield !== 10) return lineup;
+
+  const rows: PlayerItem[][] = [[flatPlayers[0]]]; // Kiper (GK)
+  let cursor = 1;
+
+  for (const count of counts) {
+    rows.push(flatPlayers.slice(cursor, cursor + count));
+    cursor += count;
+  }
+
+  return rows;
+}
+
 function TeamBadge({
   logo,
   shortName,
@@ -125,18 +154,20 @@ function PlayerNode({ player, teamColor }: { player: PlayerItem; teamColor: stri
   const hasPhoto = Boolean(player.photo) && !imgError;
 
   return (
-    <div className="z-10 flex flex-col items-center text-center">
-      <div className="relative">
+    <div className="z-10 flex w-[68px] flex-col items-center text-center sm:w-[92px]">
+      <div className="relative flex flex-col items-center">
         {hasPhoto ? (
-          <img
-            src={player.photo}
-            alt={player.name}
-            onError={() => setImgError(true)}
-            className="h-11 w-11 rounded-full border-2 border-white/90 bg-slate-800 object-cover object-top shadow-md sm:h-12 sm:w-12"
-          />
+          <div className="h-11 w-11 overflow-hidden rounded-full border-2 border-white/95 bg-slate-900 shadow-lg ring-1 ring-black/25 sm:h-12 sm:w-12">
+            <img
+              src={player.photo}
+              alt={player.name}
+              onError={() => setImgError(true)}
+              className="h-full w-full scale-105 object-cover object-top"
+            />
+          </div>
         ) : (
           <div
-            className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-white/85 text-xs font-extrabold text-white shadow-md sm:h-12 sm:w-12"
+            className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-white/90 text-xs font-extrabold text-white shadow-lg sm:h-12 sm:w-12"
             style={{ backgroundColor: teamColor }}
           >
             {player.number}
@@ -146,28 +177,28 @@ function PlayerNode({ player, teamColor }: { player: PlayerItem; teamColor: stri
         {player.subOut && (
           <span
             title={`Diganti menit ${player.subOut}`}
-            className="absolute -left-2 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-rose-600 text-[9px] font-bold text-white shadow"
+            className="absolute -left-1.5 -top-1 flex h-4 w-4 items-center justify-center rounded-full border border-white/40 bg-rose-600 text-[9px] font-bold text-white shadow"
           >
             ↓
           </span>
         )}
 
         {player.yellowCard && (
-          <span className="absolute -right-1.5 -top-1 h-3.5 w-2.5 rounded-[2px] border border-black/30 bg-amber-400 shadow" />
+          <span className="absolute -right-1 -top-1 h-3.5 w-2.5 rounded-[2px] border border-black/30 bg-amber-400 shadow" />
         )}
         {player.redCard && (
-          <span className="absolute -right-1.5 -top-1 h-3.5 w-2.5 rounded-[2px] border border-black/30 bg-rose-600 shadow" />
+          <span className="absolute -right-1 -top-1 h-3.5 w-2.5 rounded-[2px] border border-black/30 bg-rose-600 shadow" />
         )}
 
         {player.goal && (
-          <span className="absolute -right-2 bottom-1 flex h-4 w-4 items-center justify-center rounded-full bg-white text-[10px] shadow">
+          <span className="absolute -right-2 bottom-2.5 flex h-4 w-4 items-center justify-center rounded-full bg-white text-[10px] shadow ring-1 ring-black/20">
             ⚽
           </span>
         )}
 
         {player.rating && (
           <span
-            className={`-mt-2 inline-block rounded-full px-1.5 py-[1px] text-[10px] font-extrabold text-white shadow ${getRatingColor(
+            className={`-mt-2 rounded-full px-1.5 py-[1px] text-[10px] font-extrabold leading-tight text-white shadow ring-1 ring-black/20 ${getRatingColor(
               player.rating
             )}`}
           >
@@ -178,7 +209,7 @@ function PlayerNode({ player, teamColor }: { player: PlayerItem; teamColor: stri
 
       <span
         title={`${player.number} ${player.name}`}
-        className="mt-1 max-w-[115px] truncate rounded bg-black/35 px-1.5 py-0.5 text-[10px] font-semibold text-white sm:max-w-[130px]"
+        className="mt-1 max-w-full truncate rounded bg-black/55 px-1.5 py-0.5 text-[10px] font-semibold text-white shadow-sm backdrop-blur-[1px]"
       >
         {player.number} {formatPitchName(player.name)}
       </span>
@@ -195,12 +226,14 @@ function BenchPlayerRow({ player }: { player: PlayerItem }) {
       <div className="flex min-w-0 items-center gap-2.5">
         <div className="relative shrink-0">
           {hasPhoto ? (
-            <img
-              src={player.photo}
-              alt={player.name}
-              onError={() => setImgError(true)}
-              className="h-8 w-8 rounded-full border border-white/25 bg-slate-800 object-cover object-top"
-            />
+            <div className="h-8 w-8 overflow-hidden rounded-full border border-white/30 bg-slate-900">
+              <img
+                src={player.photo}
+                alt={player.name}
+                onError={() => setImgError(true)}
+                className="h-full w-full scale-105 object-cover object-top"
+              />
+            </div>
           ) : (
             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-[10px] font-bold text-slate-300">
               {player.number}
@@ -249,6 +282,12 @@ export default function MatchCenter({ data }: { data: MatchData }) {
 
   const homeColor = data.homeTeam.color || '#dc2626';
   const awayColor = data.awayTeam.color || '#2563eb';
+
+  const homeGoals = (data.timeline || []).filter((e) => e.type === 'goal' && e.team === 'home');
+  const awayGoals = (data.timeline || []).filter((e) => e.type === 'goal' && e.team === 'away');
+
+  const homeLineupRows = normalizeLineupByFormation(data.homeTeam.lineup, data.homeTeam.formation);
+  const awayLineupRows = normalizeLineupByFormation(data.awayTeam.lineup, data.awayTeam.formation);
 
   return (
     <div className="not-prose my-8 overflow-hidden rounded-2xl border border-slate-800 bg-[#1e1f22] text-slate-100 shadow-2xl">
@@ -306,18 +345,29 @@ export default function MatchCenter({ data }: { data: MatchData }) {
         </div>
       </div>
 
-      {/* Ringkasan Pencetak Gol */}
-      {data.timeline && data.timeline.filter((e) => e.type === 'goal').length > 0 && (
-        <div className="border-t border-white/10 bg-black/20 px-5 py-2.5 text-xs text-slate-300">
-          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1">
-            {data.timeline
-              .filter((e) => e.type === 'goal')
-              .map((g, idx) => (
-                <span key={idx} className="inline-flex items-center gap-1.5">
-                  <span className="text-slate-200">{g.player} {g.minute}</span>
-                  <span>⚽</span>
+      {/* Ringkasan Pencetak Gol Terpisah per Klub (Kiri: Home | Kanan: Away) */}
+      {(homeGoals.length > 0 || awayGoals.length > 0) && (
+        <div className="grid grid-cols-2 gap-6 border-t border-white/10 bg-black/20 px-5 py-3 text-xs text-slate-200 sm:px-8">
+          <div className="flex flex-col items-end space-y-1 text-right">
+            {homeGoals.map((g, idx) => (
+              <span key={idx} className="inline-flex items-center gap-1.5">
+                <span className="font-medium">
+                  {g.player} <span className="text-slate-400">{g.minute}</span>
                 </span>
-              ))}
+                <span className="text-[11px]">⚽</span>
+              </span>
+            ))}
+          </div>
+
+          <div className="flex flex-col items-start space-y-1 text-left">
+            {awayGoals.map((g, idx) => (
+              <span key={idx} className="inline-flex items-center gap-1.5">
+                <span className="text-[11px]">⚽</span>
+                <span className="font-medium">
+                  {g.player} <span className="text-slate-400">{g.minute}</span>
+                </span>
+              </span>
+            ))}
           </div>
         </div>
       )}
@@ -404,7 +454,7 @@ export default function MatchCenter({ data }: { data: MatchData }) {
       {/* ==================== TAB 2: LINEUPS ==================== */}
       {activeTab === 'lineups' && (
         <div className="p-4 sm:p-5">
-          <div className="overflow-hidden rounded-xl border border-emerald-950 bg-[#43754f] shadow-inner">
+          <div className="overflow-hidden rounded-xl border border-emerald-950 bg-[#3d6d47] shadow-inner">
             {/* Header Home */}
             <div className="flex items-center justify-between bg-black/25 px-4 py-2.5 text-xs font-bold text-white">
               <div className="flex items-center gap-2">
@@ -428,7 +478,7 @@ export default function MatchCenter({ data }: { data: MatchData }) {
               <div className="pointer-events-none absolute left-1/2 top-0 h-20 w-44 -translate-x-1/2 border-b-2 border-x-2 border-white/20" />
               <div className="pointer-events-none absolute bottom-0 left-1/2 h-12 w-24 -translate-x-1/2 rounded-t-full border-t-2 border-x-2 border-white/20" />
 
-              {(data.homeTeam.lineup || []).map((row, rIdx) => (
+              {homeLineupRows.map((row, rIdx) => (
                 <div key={rIdx} className="flex items-center justify-around gap-1">
                   {row.map((player, pIdx) => (
                     <PlayerNode key={pIdx} player={player} teamColor={homeColor} />
@@ -442,7 +492,7 @@ export default function MatchCenter({ data }: { data: MatchData }) {
               <div className="pointer-events-none absolute left-1/2 top-0 h-12 w-24 -translate-x-1/2 rounded-b-full border-b-2 border-x-2 border-white/20" />
               <div className="pointer-events-none absolute bottom-0 left-1/2 h-20 w-44 -translate-x-1/2 border-t-2 border-x-2 border-white/20" />
 
-              {[...(data.awayTeam.lineup || [])].reverse().map((row, rIdx) => (
+              {[...awayLineupRows].reverse().map((row, rIdx) => (
                 <div key={rIdx} className="flex items-center justify-around gap-1">
                   {row.map((player, pIdx) => (
                     <PlayerNode key={pIdx} player={player} teamColor={awayColor} />
