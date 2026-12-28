@@ -1,6 +1,12 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+
+declare global {
+  interface Window {
+    adsbygoogle?: unknown[];
+  }
+}
 
 interface AdBannerProps {
   slotId?: string;
@@ -9,41 +15,41 @@ interface AdBannerProps {
 }
 
 export default function AdBanner({
-  slotId = '0000000000',
+  slotId = '',
   format = 'auto',
   label = 'Advertisement',
 }: AdBannerProps) {
-  const adsenseClient = process.env.NEXT_PUBLIC_ADSENSE_CLIENT;
+  const adsenseClient = (process.env.NEXT_PUBLIC_ADSENSE_CLIENT || '').trim();
+  const hasValidSlot = Boolean(slotId && !/^0+$/.test(slotId.trim()));
+  const canRender = Boolean(adsenseClient && hasValidSlot);
+  const insRef = useRef<HTMLModElement | null>(null);
+  const pushedRef = useRef(false);
 
   useEffect(() => {
-    if (adsenseClient) {
-      try {
-        // @ts-expect-error adsbygoogle global
-        (window.adsbygoogle = window.adsbygoogle || []).push({});
-      } catch (e) {
-        console.error('AdSense error:', e);
-      }
-    }
-  }, [adsenseClient]);
+    if (!canRender || pushedRef.current || !insRef.current) return;
+    if (insRef.current.getAttribute('data-adsbygoogle-status')) return;
 
-  if (!adsenseClient) {
-    return (
-      <div className="my-6 w-full rounded-xl border border-dashed border-slate-300 bg-slate-100/70 p-4 text-center">
-        <span className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">
-          {label} — Slot Iklan Siap ({format})
-        </span>
-      </div>
-    );
+    try {
+      (window.adsbygoogle = window.adsbygoogle || []).push({});
+      pushedRef.current = true;
+    } catch (e) {
+      console.error('AdSense error:', e);
+    }
+  }, [canRender]);
+
+  if (!canRender) {
+    return null;
   }
 
   return (
     <div className="my-6 overflow-hidden text-center">
       <p className="mb-1 text-[10px] uppercase tracking-wider text-slate-400">{label}</p>
       <ins
+        ref={insRef}
         className="adsbygoogle"
         style={{ display: 'block' }}
         data-ad-client={adsenseClient}
-        data-ad-slot={slotId}
+        data-ad-slot={slotId.trim()}
         data-ad-format={format}
         data-full-width-responsive="true"
       />

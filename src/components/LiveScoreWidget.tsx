@@ -1,8 +1,20 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Star, ChevronDown, ChevronUp, RefreshCw, Radio } from 'lucide-react';
 import type { LeagueGroup } from '@/app/api/live-scores/route';
+
+type FilterTab = 'all' | 'in' | 'post' | 'pre';
+
+const FILTER_TABS: { key: FilterTab; label: string }[] = [
+  { key: 'all', label: 'Semua' },
+  { key: 'in', label: 'LIVE' },
+  { key: 'post', label: 'Selesai' },
+  { key: 'pre', label: 'Jadwal' },
+];
+
+const LIVE_POLL_MS = 60_000;
+const IDLE_POLL_MS = 300_000;
 
 function getOffsetDateStr(offsetDays: number): { param: string; label: string } {
   const now = new Date();
@@ -13,41 +25,96 @@ function getOffsetDateStr(offsetDays: number): { param: string; label: string } 
   if (offsetDays === 1) return { param, label: 'Besok' };
   return {
     param,
-    label: now.toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short' }),
+    label: now.toLocaleDateString('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      day: 'numeric',
+      month: 'short',
+    }),
   };
 }
 
 export default function LiveScoreWidget() {
   const [dayOffset, setDayOffset] = useState<number>(0);
-  const [filterTab, setFilterTab] = useState<'all' | 'in' | 'post' | 'pre'>('all');
+  const [filterTab, setFilterTab] = useState<FilterTab>('all');
   const [leagues, setLeagues] = useState<LeagueGroup[]>([]);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [favorites, setFavorites] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState<boolean>(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const selectedDate = getOffsetDateStr(dayOffset);
+  const selectedDateParam = selectedDate.param;
 
-  const fetchScores = async (dateStr: string) => {
-    try {
-      const res = await fetch(`/api/live-scores?date=${dateStr}`);
-      const json = await res.json();
-      setLeagues(json.leagues || []);
-    } catch {
-      // Abaikan gangguan jaringan sementara
-    } finally {
-      setLoading(false);
-    }
-  };
+  const hasLiveMatches = leagues.some((lg) => lg.matches.some((m) => m.statusType === 'in'));
+  const hasLiveRef = useRef<boolean>(false);
+  const lastFetchedAtRef = useRef<number>(0);
 
   useEffect(() => {
-    setLoading(true);
-    fetchScores(selectedDate.param);
+    hasLiveRef.current = hasLiveMatches;
+  }, [hasLiveMatches]);
 
-    if (dayOffset === 0) {
-      const interval = setInterval(() => fetchScores(selectedDate.param), 45000);
-      return () => clearInterval(interval);
+  const fetchScores = useCallback(async (dateStr: string, signal?: AbortSignal) => {
+    try {
+      const res = await fetch(`/api/live-scores?date=${dateStr}`, { signal });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const json = await res.json();
+      setLeagues(Array.isArray(json.leagues) ? json.leagues : []);
+      setErrorMsg(null);
+      lastFetchedAtRef.current = Date.now();
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      setErrorMsg('Gagal memuat skor terbaru. Silakan coba beberapa saat lagi.');
+    } finally {
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
-  }, [dayOffset, selectedDate.param]);
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let cancelled = false;
+
+    const scheduleNext = () => {
+      if (cancelled || dayOffset !== 0) return;
+      const delay = hasLiveRef.current ? LIVE_POLL_MS : IDLE_POLL_MS;
+      timer = setTimeout(async () => {
+        if (cancelled) return;
+        if (document.visibilityState === 'visible') {
+          await fetchScores(selectedDateParam, controller.signal);
+        }
+        scheduleNext();
+      }, delay);
+    };
+
+    setLoading(true);
+    setErrorMsg(null);
+    void fetchScores(selectedDateParam, controller.signal).then(() => {
+      scheduleNext();
+    });
+
+    const handleVisibility = () => {
+      if (
+        dayOffset === 0 &&
+        document.visibilityState === 'visible' &&
+        Date.now() - lastFetchedAtRef.current >= LIVE_POLL_MS
+      ) {
+        void fetchScores(selectedDateParam, controller.signal);
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+      if (timer) clearTimeout(timer);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [dayOffset, selectedDateParam, fetchScores]);
 
   const toggleCollapse = (code: string) => {
     setCollapsed((prev) => ({ ...prev, [code]: !prev[code] }));
@@ -80,15 +147,11 @@ export default function LiveScoreWidget() {
 
         {/* Filter Status */}
         <div className="flex items-center gap-1.5 text-xs font-semibold">
-          {[
-            { key: 'all', label: 'Semua' },
-            { key: 'in', label: 'LIVE' },
-            { key: 'post', label: 'Selesai' },
-            { key: 'pre', label: 'Jadwal' },
-          ].map((tab) => (
+          {FILTER_TABS.map((tab) => (
             <button
               key={tab.key}
-              onClick={() => setFilterTab(tab.key as any)}
+              type="button"
+              onClick={() => setFilterTab(tab.key)}
               className={`rounded-md px-2.5 py-1 transition ${
                 filterTab === tab.key
                   ? 'bg-emerald-600 text-white'
@@ -107,6 +170,7 @@ export default function LiveScoreWidget() {
             return (
               <button
                 key={offset}
+                type="button"
                 onClick={() => setDayOffset(offset)}
                 className={`rounded-md px-2.5 py-1 font-semibold transition ${
                   dayOffset === offset
@@ -130,7 +194,23 @@ export default function LiveScoreWidget() {
           </div>
         )}
 
-        {!loading && filteredLeagues.length === 0 && (
+        {!loading && errorMsg && (
+          <div className="flex flex-col items-center justify-center gap-2.5 py-8 text-center text-xs text-amber-300">
+            <p>{errorMsg}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setLoading(true);
+                void fetchScores(selectedDateParam);
+              }}
+              className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-100 transition hover:bg-slate-700"
+            >
+              Muat Ulang
+            </button>
+          </div>
+        )}
+
+        {!loading && !errorMsg && filteredLeagues.length === 0 && (
           <div className="flex flex-col items-center justify-center gap-2.5 py-8 text-center text-xs text-slate-400">
             <p>Tidak ada jadwal atau hasil pertandingan pada filter tanggal ini.</p>
             {dayOffset === 0 && (
@@ -149,6 +229,7 @@ export default function LiveScoreWidget() {
         )}
 
         {!loading &&
+          !errorMsg &&
           filteredLeagues.map((lg) => {
             const isClosed = Boolean(collapsed[lg.code]);
             return (
@@ -180,7 +261,11 @@ export default function LiveScoreWidget() {
                     <span className="text-[11px] font-medium text-sky-300 underline decoration-sky-500/50">
                       {lg.matches.length} Laga
                     </span>
-                    {isClosed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+                    {isClosed ? (
+                      <ChevronDown className="h-4 w-4" />
+                    ) : (
+                      <ChevronUp className="h-4 w-4" />
+                    )}
                   </div>
                 </div>
 
@@ -190,8 +275,10 @@ export default function LiveScoreWidget() {
                     {lg.matches.map((m) => {
                       const hNum = parseInt(m.homeScore, 10);
                       const aNum = parseInt(m.awayScore, 10);
-                      const homeWin = m.statusType === 'post' && !isNaN(hNum) && !isNaN(aNum) && hNum > aNum;
-                      const awayWin = m.statusType === 'post' && !isNaN(hNum) && !isNaN(aNum) && aNum > hNum;
+                      const homeWin =
+                        m.statusType === 'post' && !isNaN(hNum) && !isNaN(aNum) && hNum > aNum;
+                      const awayWin =
+                        m.statusType === 'post' && !isNaN(hNum) && !isNaN(aNum) && aNum > hNum;
                       const isLive = m.statusType === 'in';
 
                       return (
@@ -202,6 +289,7 @@ export default function LiveScoreWidget() {
                           <div className="flex items-center gap-3">
                             <button
                               type="button"
+                              aria-label={`Favoritkan laga ${m.homeName} vs ${m.awayName}`}
                               onClick={() => toggleFav(m.id)}
                               className="text-slate-500 hover:text-amber-400"
                             >
@@ -219,20 +307,31 @@ export default function LiveScoreWidget() {
                                   {m.statusText}
                                 </span>
                               ) : (
-                                <span className="text-xs font-medium text-slate-400">{m.statusText}</span>
+                                <span className="text-xs font-medium text-slate-400">
+                                  {m.statusText}
+                                </span>
                               )}
                             </div>
 
                             <div className="space-y-1">
                               <div className="flex items-center gap-2">
                                 {m.homeLogo ? (
-                                  <img src={m.homeLogo} alt={m.homeName} className="h-4 w-4 object-contain" />
+                                  <img
+                                    src={m.homeLogo}
+                                    alt={m.homeName}
+                                    width={16}
+                                    height={16}
+                                    loading="lazy"
+                                    className="h-4 w-4 object-contain"
+                                  />
                                 ) : (
                                   <span className="inline-block h-4 w-4 rounded-full bg-slate-700" />
                                 )}
                                 <span
                                   className={`text-xs ${
-                                    homeWin ? 'font-extrabold text-white' : 'font-medium text-slate-300'
+                                    homeWin
+                                      ? 'font-extrabold text-white'
+                                      : 'font-medium text-slate-300'
                                   }`}
                                 >
                                   {m.homeName}
@@ -247,13 +346,22 @@ export default function LiveScoreWidget() {
 
                               <div className="flex items-center gap-2">
                                 {m.awayLogo ? (
-                                  <img src={m.awayLogo} alt={m.awayName} className="h-4 w-4 object-contain" />
+                                  <img
+                                    src={m.awayLogo}
+                                    alt={m.awayName}
+                                    width={16}
+                                    height={16}
+                                    loading="lazy"
+                                    className="h-4 w-4 object-contain"
+                                  />
                                 ) : (
                                   <span className="inline-block h-4 w-4 rounded-full bg-slate-700" />
                                 )}
                                 <span
                                   className={`text-xs ${
-                                    awayWin ? 'font-extrabold text-white' : 'font-medium text-slate-300'
+                                    awayWin
+                                      ? 'font-extrabold text-white'
+                                      : 'font-medium text-slate-300'
                                   }`}
                                 >
                                   {m.awayName}

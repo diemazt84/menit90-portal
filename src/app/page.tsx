@@ -1,6 +1,7 @@
+import type { Metadata } from 'next';
+import { unstable_cache } from 'next/cache';
 import Link from 'next/link';
-import { supabase, Article } from '@/lib/supabase';
-import AdBanner from '@/components/AdBanner';
+import { supabase } from '@/lib/supabase';
 import LiveScoreWidget from '@/components/LiveScoreWidget';
 import { Calendar, Clock, PlayCircle, ArrowRight } from 'lucide-react';
 
@@ -8,7 +9,19 @@ interface HomeProps {
   searchParams: Promise<{ category?: string }>;
 }
 
-const CATEGORIES = [
+interface HomeArticle {
+  id: number | string;
+  slug: string;
+  title: string;
+  excerpt: string | null;
+  category: string;
+  thumbnail_url: string | null;
+  youtube_video_id: string | null;
+  created_at: string;
+  content: string | null;
+}
+
+const CATEGORY_ORDER = [
   'Semua',
   'Liga Inggris',
   'Liga Indonesia',
@@ -18,7 +31,56 @@ const CATEGORIES = [
   'Liga Italia',
   'Liga Jerman',
   'Liga Prancis',
+  'Bursa Transfer',
+  'Ragam',
 ];
+
+const getCachedPublishedArticles = unstable_cache(
+  async (): Promise<HomeArticle[]> => {
+    const { data, error } = await supabase
+      .from('articles')
+      .select(
+        'id, slug, title, excerpt, category, thumbnail_url, youtube_video_id, created_at, content'
+      )
+      .eq('status', 'published')
+      .order('created_at', { ascending: false })
+      .limit(60);
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    return (data || []) as HomeArticle[];
+  },
+  ['home-published-articles'],
+  { revalidate: 3600 }
+);
+
+export async function generateMetadata({ searchParams }: HomeProps): Promise<Metadata> {
+  const params = await searchParams;
+  const rawCategory = params.category?.trim();
+  const isFiltered = Boolean(rawCategory && rawCategory !== 'Semua');
+  const isKnownCategory = Boolean(
+    isFiltered && rawCategory && CATEGORY_ORDER.includes(rawCategory)
+  );
+
+  const defaultTitle = 'Menit 90+4 | Berita Sepak Bola, Analisis Taktik & Sorotan Laga';
+
+  return {
+    title: isKnownCategory ? `Berita ${rawCategory}` : { absolute: defaultTitle },
+    alternates: {
+      canonical: '/',
+    },
+    ...(isFiltered
+      ? {
+          robots: {
+            index: false,
+            follow: true,
+          },
+        }
+      : {}),
+  };
+}
 
 function getThumbClassName(url?: string | null): string {
   const isYoutubeThumb = Boolean(url && url.includes('img.youtube.com'));
@@ -29,68 +91,103 @@ function getThumbClassName(url?: string | null): string {
 
 function estimateReadTime(text?: string | null): string {
   if (!text) return '2 mnt baca';
-  const words = text.trim().split(/\s+/).length;
+  const cleaned = text.replace(/[#*_`>[\]()]/g, ' ').trim();
+  if (!cleaned) return '2 mnt baca';
+  const words = cleaned.split(/\s+/).length;
   const minutes = Math.max(1, Math.ceil(words / 200));
   return `${minutes} mnt baca`;
 }
 
+function formatDateID(isoDate: string, monthStyle: 'short' | 'long' = 'short'): string {
+  return new Date(isoDate).toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: monthStyle,
+    year: 'numeric',
+    timeZone: 'Asia/Jakarta',
+  });
+}
+
 export default async function HomePage({ searchParams }: HomeProps) {
   const params = await searchParams;
-  const selectedCategory = params.category;
+  const selectedCategory = params.category?.trim();
 
-  let query = supabase
-    .from('articles')
-    .select('*')
-    .eq('status', 'published')
-    .order('created_at', { ascending: false })
-    .limit(24);
+  let allArticles: HomeArticle[] = [];
+  let loadFailed = false;
 
-  if (selectedCategory && selectedCategory !== 'Semua') {
-    query = query.eq('category', selectedCategory);
+  try {
+    allArticles = await getCachedPublishedArticles();
+  } catch (err) {
+    console.error('Gagal memuat daftar artikel beranda:', err);
+    loadFailed = true;
   }
 
-  const { data: articles, error } = await query;
-  const list: Article[] = articles || [];
+  const presentCategories = new Set(
+    allArticles.map((item) => item.category).filter((cat): cat is string => Boolean(cat))
+  );
+  const extraCategories = Array.from(presentCategories).filter(
+    (cat) => !CATEGORY_ORDER.includes(cat)
+  );
+  const visibleCategories = [
+    'Semua',
+    ...CATEGORY_ORDER.slice(1).filter((cat) => presentCategories.has(cat)),
+    ...extraCategories,
+  ];
+
+  const isFiltering = Boolean(selectedCategory && selectedCategory !== 'Semua');
+  const list = isFiltering
+    ? allArticles.filter((item) => item.category === selectedCategory).slice(0, 24)
+    : allArticles.slice(0, 24);
+
   const hero = list[0];
   const rest = list.slice(1);
 
   return (
     <div className="space-y-8">
-      {/* Filter Kategori Liga */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-2 sm:flex-wrap sm:overflow-visible sm:pb-0">
-        {CATEGORIES.map((cat) => {
-          const active = (!selectedCategory && cat === 'Semua') || selectedCategory === cat;
-          return (
-            <Link
-              key={cat}
-              href={cat === 'Semua' ? '/' : `/?category=${encodeURIComponent(cat)}`}
-              className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition ${
-                active
-                  ? 'bg-emerald-500 text-slate-950 shadow-sm'
-                  : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100 hover:text-slate-900'
-              }`}
-            >
-              {cat}
-            </Link>
-          );
-        })}
-      </div>
-
-      {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-          Gagal memuat berita: {error.message}
+      {/* Filter Kategori Liga (hanya menampilkan kategori yang sudah berisi artikel) */}
+      {visibleCategories.length > 1 && (
+        <div className="flex items-center gap-2 overflow-x-auto pb-2 sm:flex-wrap sm:overflow-visible sm:pb-0">
+          {visibleCategories.map((cat) => {
+            const active = (!isFiltering && cat === 'Semua') || selectedCategory === cat;
+            return (
+              <Link
+                key={cat}
+                href={cat === 'Semua' ? '/' : `/?category=${encodeURIComponent(cat)}`}
+                className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                  active
+                    ? 'bg-emerald-500 text-slate-950 shadow-sm'
+                    : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100 hover:text-slate-900'
+                }`}
+              >
+                {cat}
+              </Link>
+            );
+          })}
         </div>
       )}
 
-      {!error && list.length === 0 && (
+      {loadFailed && (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          Maaf, berita sedang tidak dapat dimuat. Silakan coba beberapa saat lagi.
+        </div>
+      )}
+
+      {!loadFailed && list.length === 0 && (
         <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center shadow-sm">
           <h2 className="text-lg font-bold text-slate-800">
             Belum Ada Artikel Terbit
-            {selectedCategory && selectedCategory !== 'Semua' ? ` di Kategori ${selectedCategory}` : ''}
+            {isFiltering ? ` di Kategori ${selectedCategory}` : ''}
           </h2>
           <p className="mt-1 text-sm text-slate-500">
             Artikel terbaru untuk kategori ini akan segera tayang.
           </p>
+          {isFiltering && (
+            <Link
+              href="/"
+              className="mt-4 inline-block rounded-lg bg-emerald-500 px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-emerald-400"
+            >
+              Lihat Semua Berita
+            </Link>
+          )}
         </div>
       )}
 
@@ -105,6 +202,7 @@ export default async function HomePage({ searchParams }: HomeProps) {
               <img
                 src={hero.thumbnail_url}
                 alt={hero.title}
+                fetchPriority="high"
                 className={getThumbClassName(hero.thumbnail_url)}
               />
             ) : (
@@ -124,11 +222,7 @@ export default async function HomePage({ searchParams }: HomeProps) {
               </span>
               <span className="flex items-center gap-1 text-xs text-slate-400">
                 <Calendar className="h-3.5 w-3.5" />
-                {new Date(hero.created_at).toLocaleDateString('id-ID', {
-                  day: 'numeric',
-                  month: 'short',
-                  year: 'numeric',
-                })}
+                {formatDateID(hero.created_at, 'short')}
               </span>
               <span className="flex items-center gap-1 text-xs text-slate-400">
                 <Clock className="h-3.5 w-3.5" />
@@ -139,7 +233,9 @@ export default async function HomePage({ searchParams }: HomeProps) {
             <h1 className="text-2xl font-extrabold leading-snug text-slate-900 transition group-hover:text-emerald-600">
               {hero.title}
             </h1>
-            <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-slate-600">{hero.excerpt}</p>
+            <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-slate-600">
+              {hero.excerpt}
+            </p>
             <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-600 transition group-hover:gap-2.5">
               Baca Analisis Lengkap <ArrowRight className="h-3.5 w-3.5" />
             </span>
@@ -147,7 +243,7 @@ export default async function HomePage({ searchParams }: HomeProps) {
         </Link>
       )}
 
-      {/* Banner Promo YouTube Shorts (Ganti ke <AdBanner /> saat AdSense sudah disetujui) */}
+      {/* Banner Promo YouTube Shorts (aktifkan <AdBanner /> kembali setelah AdSense disetujui) */}
       <div className="flex flex-col items-center justify-between gap-4 rounded-2xl bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-950 px-6 py-4 text-white shadow-sm sm:flex-row">
         <div className="flex items-center gap-3 text-center sm:text-left">
           <PlayCircle className="hidden h-7 w-7 shrink-0 text-red-500 sm:block" />
@@ -165,7 +261,6 @@ export default async function HomePage({ searchParams }: HomeProps) {
           Subscribe
         </a>
       </div>
-      {/* <AdBanner format="horizontal" label="Advertisement" /> */}
 
       {/* Widget Live Score & Jadwal */}
       <LiveScoreWidget />
@@ -188,6 +283,7 @@ export default async function HomePage({ searchParams }: HomeProps) {
                     <img
                       src={item.thumbnail_url}
                       alt={item.title}
+                      loading="lazy"
                       className={getThumbClassName(item.thumbnail_url)}
                     />
                   ) : (
@@ -213,13 +309,7 @@ export default async function HomePage({ searchParams }: HomeProps) {
                     {item.excerpt}
                   </p>
                   <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-[11px] text-slate-400">
-                    <span>
-                      {new Date(item.created_at).toLocaleDateString('id-ID', {
-                        day: 'numeric',
-                        month: 'long',
-                        year: 'numeric',
-                      })}
-                    </span>
+                    <span>{formatDateID(item.created_at, 'long')}</span>
                     <span>{estimateReadTime(item.content)}</span>
                   </div>
                 </div>

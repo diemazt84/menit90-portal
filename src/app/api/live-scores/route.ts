@@ -22,6 +22,55 @@ export interface LeagueGroup {
   matches: MatchItem[];
 }
 
+interface ApiFootballFixture {
+  fixture?: {
+    id?: number;
+    date?: string;
+    status?: {
+      short?: string;
+      elapsed?: number | null;
+    };
+  };
+  teams?: {
+    home?: { name?: string; logo?: string };
+    away?: { name?: string; logo?: string };
+  };
+  goals?: {
+    home?: number | null;
+    away?: number | null;
+  };
+}
+
+interface EspnStat {
+  name?: string;
+  displayValue?: string;
+}
+
+interface EspnCompetitor {
+  homeAway?: string;
+  score?: string;
+  team?: {
+    shortDisplayName?: string;
+    displayName?: string;
+    logo?: string;
+  };
+  statistics?: EspnStat[];
+}
+
+interface EspnEvent {
+  id?: string | number;
+  date?: string;
+  status?: {
+    displayClock?: string;
+    type?: {
+      state?: string;
+    };
+  };
+  competitions?: Array<{
+    competitors?: EspnCompetitor[];
+  }>;
+}
+
 const ESPN_LEAGUES = [
   { code: 'eng.1', country: 'Inggris', name: 'Premier League', flag: 'ENG' },
   { code: 'ita.1', country: 'Italia', name: 'Serie A', flag: 'ITA' },
@@ -31,38 +80,50 @@ const ESPN_LEAGUES = [
   { code: 'ned.1', country: 'Belanda', name: 'Eredivisie', flag: 'NED' },
 ];
 
-function formatDateDashed(dateParam: string): string {
-  // Ubah YYYYMMDD -> YYYY-MM-DD (default hari ini WIB jika kosong)
-  if (dateParam && dateParam.length === 8) {
-    return `${dateParam.slice(0, 4)}-${dateParam.slice(4, 6)}-${dateParam.slice(6, 8)}`;
-  }
+function getTodayWibCompact(): string {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Jakarta',
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).format(new Date());
+  })
+    .format(new Date())
+    .replace(/-/g, '');
 }
 
-async function fetchLigaIndonesia(dateParam: string): Promise<LeagueGroup | null> {
+function compactToUtcMs(compact: string): number {
+  const y = Number(compact.slice(0, 4));
+  const m = Number(compact.slice(4, 6)) - 1;
+  const d = Number(compact.slice(6, 8));
+  return Date.UTC(y, m, d);
+}
+
+function formatDateDashed(compact: string): string {
+  return `${compact.slice(0, 4)}-${compact.slice(4, 6)}-${compact.slice(6, 8)}`;
+}
+
+async function fetchLigaIndonesia(
+  dateCompact: string,
+  revalidateSeconds: number
+): Promise<LeagueGroup | null> {
   const apiKey = process.env.API_FOOTBALL_KEY;
   if (!apiKey) return null;
 
   try {
-    const dateDashed = formatDateDashed(dateParam);
+    const dateDashed = formatDateDashed(dateCompact);
     const url = `https://v3.football.api-sports.io/fixtures?league=274&season=2026&date=${dateDashed}&timezone=Asia/Jakarta`;
 
     const res = await fetch(url, {
       headers: { 'x-apisports-key': apiKey },
-      next: { revalidate: 300 }, // cache 5 menit supaya hemat kuota 100 req/hari
+      next: { revalidate: Math.max(300, revalidateSeconds) },
     });
 
     if (!res.ok) return null;
-    const data = await res.json();
+    const data = (await res.json()) as { response?: ApiFootballFixture[] };
     const fixtures = data.response || [];
     if (fixtures.length === 0) return null;
 
-    const matches: MatchItem[] = fixtures.map((fx: any) => {
+    const matches: MatchItem[] = fixtures.map((fx) => {
       const short = fx.fixture?.status?.short || 'NS';
       const isLive = ['1H', 'HT', '2H', 'ET', 'P', 'LIVE'].includes(short);
       const isPost = ['FT', 'AET', 'PEN'].includes(short);
@@ -77,7 +138,7 @@ async function fetchLigaIndonesia(dateParam: string): Promise<LeagueGroup | null
         statusType = 'post';
         statusText = 'FT';
       } else {
-        const dt = new Date(fx.fixture?.date);
+        const dt = fx.fixture?.date ? new Date(fx.fixture.date) : new Date();
         statusText = dt.toLocaleTimeString('id-ID', {
           timeZone: 'Asia/Jakarta',
           hour: '2-digit',
@@ -86,7 +147,7 @@ async function fetchLigaIndonesia(dateParam: string): Promise<LeagueGroup | null
       }
 
       return {
-        id: `idn-${fx.fixture?.id}`,
+        id: `idn-${fx.fixture?.id ?? 'unknown'}`,
         homeName: fx.teams?.home?.name || 'Home',
         awayName: fx.teams?.away?.name || 'Away',
         homeLogo: fx.teams?.home?.logo || '',
@@ -114,36 +175,58 @@ async function fetchLigaIndonesia(dateParam: string): Promise<LeagueGroup | null
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const dateParam = searchParams.get('date') || ''; // format YYYYMMDD
+  const todayCompact = getTodayWibCompact();
+  const rawDate = (searchParams.get('date') || '').trim();
+  const dateCompact = rawDate || todayCompact;
+
+  if (!/^\d{8}$/.test(dateCompact)) {
+    return NextResponse.json(
+      { leagues: [], error: 'Format tanggal tidak valid.' },
+      { status: 400, headers: { 'Cache-Control': 'public, max-age=300' } }
+    );
+  }
+
+  const diffDays = Math.round(
+    (compactToUtcMs(dateCompact) - compactToUtcMs(todayCompact)) / 86_400_000
+  );
+
+  if (Math.abs(diffDays) > 7) {
+    return NextResponse.json(
+      { leagues: [], error: 'Tanggal di luar rentang yang didukung.' },
+      { status: 400, headers: { 'Cache-Control': 'public, max-age=3600' } }
+    );
+  }
+
+  // Lampau: cache 24 jam, Mendatang: 1 jam, Hari ini: 2 menit
+  const espnRevalidate = diffDays < 0 ? 86400 : diffDays > 0 ? 3600 : 120;
+  const cdnMaxAge = diffDays < 0 ? 3600 : diffDays > 0 ? 1800 : 60;
+  const cdnSwr = diffDays < 0 ? 86400 : diffDays > 0 ? 3600 : 120;
 
   const [idnLeague, ...espnResults] = await Promise.all([
-    fetchLigaIndonesia(dateParam),
+    fetchLigaIndonesia(dateCompact, espnRevalidate),
     ...ESPN_LEAGUES.map(async (lg) => {
       try {
-        const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${lg.code}/scoreboard${
-          dateParam ? `?dates=${dateParam}` : ''
-        }`;
+        const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${lg.code}/scoreboard?dates=${dateCompact}`;
         const res = await fetch(url, {
-          next: { revalidate: 30 },
+          next: { revalidate: espnRevalidate },
           headers: { 'User-Agent': 'Mozilla/5.0' },
         });
         if (!res.ok) return null;
-        const data = await res.json();
+
+        const data = (await res.json()) as { events?: EspnEvent[] };
         const events = data.events || [];
 
-        const matches: MatchItem[] = events.map((ev: any) => {
+        const matches: MatchItem[] = events.map((ev) => {
           const comp = ev.competitions?.[0];
           const home =
-            comp?.competitors?.find((c: any) => c.homeAway === 'home') ||
-            comp?.competitors?.[0];
+            comp?.competitors?.find((c) => c.homeAway === 'home') || comp?.competitors?.[0];
           const away =
-            comp?.competitors?.find((c: any) => c.homeAway === 'away') ||
-            comp?.competitors?.[1];
+            comp?.competitors?.find((c) => c.homeAway === 'away') || comp?.competitors?.[1];
           const state = ev.status?.type?.state;
 
           let statusText = 'FT';
           if (state === 'pre') {
-            const dt = new Date(ev.date);
+            const dt = ev.date ? new Date(ev.date) : new Date();
             statusText = dt.toLocaleTimeString('id-ID', {
               timeZone: 'Asia/Jakarta',
               hour: '2-digit',
@@ -151,12 +234,10 @@ export async function GET(request: Request) {
             });
           } else if (state === 'in') {
             statusText = ev.status?.displayClock || 'LIVE';
-          } else {
-            statusText = 'FT';
           }
 
           return {
-            id: String(ev.id),
+            id: String(ev.id ?? ''),
             homeName: home?.team?.shortDisplayName || home?.team?.displayName || 'Home',
             awayName: away?.team?.shortDisplayName || away?.team?.displayName || 'Away',
             homeLogo: home?.team?.logo || '',
@@ -164,15 +245,12 @@ export async function GET(request: Request) {
             homeScore: state === 'pre' ? '-' : String(home?.score ?? '0'),
             awayScore: state === 'pre' ? '-' : String(away?.score ?? '0'),
             homeRedCards: Number(
-              home?.statistics?.find((s: any) => s.name === 'redCards')?.displayValue || 0
+              home?.statistics?.find((s) => s.name === 'redCards')?.displayValue || 0
             ),
             awayRedCards: Number(
-              away?.statistics?.find((s: any) => s.name === 'redCards')?.displayValue || 0
+              away?.statistics?.find((s) => s.name === 'redCards')?.displayValue || 0
             ),
-            statusType: (state === 'in' || state === 'post' ? state : 'pre') as
-              | 'pre'
-              | 'in'
-              | 'post',
+            statusType: state === 'in' || state === 'post' ? state : 'pre',
             statusText,
           };
         });
@@ -185,6 +263,14 @@ export async function GET(request: Request) {
     }),
   ]);
 
-  const leagues = [idnLeague, ...espnResults].filter(Boolean) as LeagueGroup[];
-  return NextResponse.json({ leagues });
+  const leagues = [idnLeague, ...espnResults].filter((item): item is LeagueGroup => item !== null);
+
+  return NextResponse.json(
+    { leagues },
+    {
+      headers: {
+        'Cache-Control': `public, s-maxage=${cdnMaxAge}, stale-while-revalidate=${cdnSwr}`,
+      },
+    }
+  );
 }
