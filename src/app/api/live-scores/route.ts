@@ -80,15 +80,19 @@ const ESPN_LEAGUES = [
   { code: 'ned.1', country: 'Belanda', name: 'Eredivisie', flag: 'NED' },
 ];
 
-function getTodayWibCompact(): string {
+function formatDateWibCompact(dateInput: Date | string): string {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Jakarta',
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
   })
-    .format(new Date())
+    .format(typeof dateInput === 'string' ? new Date(dateInput) : dateInput)
     .replace(/-/g, '');
+}
+
+function getTodayWibCompact(): string {
+  return formatDateWibCompact(new Date());
 }
 
 function compactToUtcMs(compact: string): number {
@@ -100,6 +104,13 @@ function compactToUtcMs(compact: string): number {
 
 function formatDateDashed(compact: string): string {
   return `${compact.slice(0, 4)}-${compact.slice(4, 6)}-${compact.slice(6, 8)}`;
+}
+
+function getEspnDateRange(dateCompact: string): string {
+  const baseMs = compactToUtcMs(dateCompact);
+  const prev = new Date(baseMs - 86_400_000).toISOString().slice(0, 10).replace(/-/g, '');
+  const next = new Date(baseMs + 86_400_000).toISOString().slice(0, 10).replace(/-/g, '');
+  return `${prev}-${next}`;
 }
 
 async function fetchLigaIndonesia(
@@ -201,12 +212,14 @@ export async function GET(request: Request) {
   const espnRevalidate = diffDays < 0 ? 86400 : diffDays > 0 ? 3600 : 120;
   const cdnMaxAge = diffDays < 0 ? 3600 : diffDays > 0 ? 1800 : 60;
   const cdnSwr = diffDays < 0 ? 86400 : diffDays > 0 ? 3600 : 120;
+  const espnDateRange = getEspnDateRange(dateCompact);
 
   const [idnLeague, ...espnResults] = await Promise.all([
     fetchLigaIndonesia(dateCompact, espnRevalidate),
     ...ESPN_LEAGUES.map(async (lg) => {
       try {
-        const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${lg.code}/scoreboard?dates=${dateCompact}`;
+        // Tarik rentang H-1 s/d H+1 agar laga dini hari WIB tidak meleset tanggal
+        const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${lg.code}/scoreboard?dates=${espnDateRange}`;
         const res = await fetch(url, {
           next: { revalidate: espnRevalidate },
           headers: { 'User-Agent': 'Mozilla/5.0' },
@@ -214,7 +227,9 @@ export async function GET(request: Request) {
         if (!res.ok) return null;
 
         const data = (await res.json()) as { events?: EspnEvent[] };
-        const events = data.events || [];
+        const events = (data.events || []).filter(
+          (ev) => Boolean(ev.date) && formatDateWibCompact(ev.date as string) === dateCompact
+        );
 
         const matches: MatchItem[] = events.map((ev) => {
           const comp = ev.competitions?.[0];
