@@ -18,8 +18,12 @@ interface HomeArticle {
   thumbnail_url: string | null;
   youtube_video_id: string | null;
   created_at: string;
-  content: string | null;
+  read_time: string;
 }
+
+type HomeArticleRow = Omit<HomeArticle, 'read_time'> & {
+  content: string | null;
+};
 
 const CATEGORY_ORDER = [
   'Semua',
@@ -34,6 +38,15 @@ const CATEGORY_ORDER = [
   'Bursa Transfer',
   'Ragam',
 ];
+
+function estimateReadTime(text?: string | null): string {
+  if (!text) return '2 mnt baca';
+  const cleaned = text.replace(/[#*_`>[\]()]/g, ' ').trim();
+  if (!cleaned) return '2 mnt baca';
+  const words = cleaned.split(/\s+/).length;
+  const minutes = Math.max(1, Math.ceil(words / 200));
+  return `${minutes} mnt baca`;
+}
 
 const getCachedPublishedArticles = unstable_cache(
   async (): Promise<HomeArticle[]> => {
@@ -50,9 +63,13 @@ const getCachedPublishedArticles = unstable_cache(
       throw new Error(error.message);
     }
 
-    return (data || []) as HomeArticle[];
+    // Hitung estimasi waktu baca lalu buang kolom content sebelum disimpan ke Data Cache
+    return ((data || []) as HomeArticleRow[]).map(({ content, ...article }) => ({
+      ...article,
+      read_time: estimateReadTime(content),
+    }));
   },
-  ['home-published-articles'],
+  ['home-published-articles-v2'],
   { revalidate: 3600 }
 );
 
@@ -87,15 +104,6 @@ function getThumbClassName(url?: string | null): string {
   return isYoutubeThumb
     ? 'h-full w-full scale-[1.85] object-cover object-center transition duration-500 group-hover:scale-[1.95]'
     : 'h-full w-full object-cover object-center transition duration-500 group-hover:scale-105';
-}
-
-function estimateReadTime(text?: string | null): string {
-  if (!text) return '2 mnt baca';
-  const cleaned = text.replace(/[#*_`>[\]()]/g, ' ').trim();
-  if (!cleaned) return '2 mnt baca';
-  const words = cleaned.split(/\s+/).length;
-  const minutes = Math.max(1, Math.ceil(words / 200));
-  return `${minutes} mnt baca`;
 }
 
 function formatDateID(isoDate: string, monthStyle: 'short' | 'long' = 'short'): string {
@@ -226,7 +234,7 @@ export default async function HomePage({ searchParams }: HomeProps) {
               </span>
               <span className="flex items-center gap-1 text-xs text-slate-400">
                 <Clock className="h-3.5 w-3.5" />
-                {estimateReadTime(hero.content)}
+                {hero.read_time}
               </span>
             </div>
 
@@ -310,7 +318,7 @@ export default async function HomePage({ searchParams }: HomeProps) {
                   </p>
                   <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-[11px] text-slate-400">
                     <span>{formatDateID(item.created_at, 'long')}</span>
-                    <span>{estimateReadTime(item.content)}</span>
+                    <span>{item.read_time}</span>
                   </div>
                 </div>
               </Link>

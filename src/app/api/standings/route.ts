@@ -49,19 +49,21 @@ export async function GET(request: Request) {
   if (!ALLOWED_LEAGUES.has(league)) {
     return NextResponse.json(
       { standings: [], error: 'Kode liga tidak didukung.' },
-      { status: 400, headers: { 'Cache-Control': 'public, max-age=3600' } }
+      { status: 400, headers: { 'Cache-Control': 'public, max-age=3600, s-maxage=3600' } }
     );
   }
 
   try {
     const url = `https://site.web.api.espn.com/apis/v2/sports/soccer/${league}/standings`;
-    const res = await fetch(url, { next: { revalidate: 1800 } });
+    // Gunakan cache: 'no-store' agar JSON mentah ESPN tidak ditulis ke Vercel Data Cache;
+    // caching ditangani sepenuhnya oleh Edge CDN lewat header Cache-Control.
+    const res = await fetch(url, { cache: 'no-store' });
     if (!res.ok) {
       return NextResponse.json(
         { standings: [] },
         {
           status: 200,
-          headers: { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' },
+          headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=120' },
         }
       );
     }
@@ -107,6 +109,12 @@ export async function GET(request: Request) {
       }
     );
   } catch {
-    return NextResponse.json({ standings: [] }, { status: 200 });
+    return NextResponse.json(
+      { standings: [] },
+      {
+        status: 200,
+        headers: { 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60' },
+      }
+    );
   }
 }

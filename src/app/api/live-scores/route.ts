@@ -196,9 +196,15 @@ export async function GET(request: Request) {
     );
   }
 
-  const diffDays = Math.round(
-    (compactToUtcMs(dateCompact) - compactToUtcMs(todayCompact)) / 86_400_000
-  );
+  const targetMs = compactToUtcMs(dateCompact);
+  if (new Date(targetMs).toISOString().slice(0, 10).replace(/-/g, '') !== dateCompact) {
+    return NextResponse.json(
+      { leagues: [], error: 'Tanggal tidak valid.' },
+      { status: 400, headers: { 'Cache-Control': 'public, max-age=300' } }
+    );
+  }
+
+  const diffDays = Math.round((targetMs - compactToUtcMs(todayCompact)) / 86_400_000);
 
   if (Math.abs(diffDays) > 7) {
     return NextResponse.json(
@@ -207,38 +213,43 @@ export async function GET(request: Request) {
     );
   }
 
-  // Lampau: cache 24 jam, Mendatang: 1 jam, Hari ini: 2 menit
-  const espnRevalidate = diffDays < 0 ? 86400 : diffDays > 0 ? 3600 : 120;
-  const cdnMaxAge = diffDays < 0 ? 3600 : diffDays > 0 ? 1800 : 60;
-  const cdnSwr = diffDays < 0 ? 86400 : diffDays > 0 ? 3600 : 120;
+  // Khusus API-Football agar kuota harian tetap aman lintas region Edge CDN:
+  // Lampau: 24 jam, Mendatang: 6 jam, Hari ini: 30 menit (turunkan ke 300 jika kuota besar)
+  const idnRevalidate = diffDays < 0 ? 86400 : diffDays > 0 ? 21600 : 1800;
   const [prevDate, currDate] = getEspnQueryDates(dateCompact);
 
   const [idnLeague, ...espnResults] = await Promise.all([
-    fetchLigaIndonesia(dateCompact, espnRevalidate),
-    ...ESPN_LEAGUES.map(async (lg) => {
+    fetchLigaIndonesia(dateCompact, idnRevalidate),
+    ...ESPN_LEAGUES.map(async (lg): Promise<{ group: LeagueGroup | null; failed: boolean }> => {
       try {
         // Tarik tanggal H-1 dan H secara terpisah agar tidak ditolak ESPN,
-        // lalu filter ketat berdasarkan tanggal WIB (Asia/Jakarta)
+        // lalu filter ketat berdasarkan tanggal WIB (Asia/Jakarta).
+        // Gunakan cache: 'no-store' agar JSON mentah ESPN tidak ditulis ke Vercel Data Cache.
         const responses = await Promise.all(
           [prevDate, currDate].map(async (d) => {
             const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${lg.code}/scoreboard?dates=${d}`;
             const res = await fetch(url, {
-              next: { revalidate: espnRevalidate },
+              cache: 'no-store',
               headers: { 'User-Agent': 'Mozilla/5.0' },
             });
-            if (!res.ok) return [] as EspnEvent[];
+            if (!res.ok) {
+              return { events: [] as EspnEvent[], failed: true };
+            }
             const data = (await res.json()) as { events?: EspnEvent[] };
-            return data.events || [];
+            return { events: data.events || [], failed: false };
           })
         );
 
+        const failed = responses.some((r) => r.failed);
         const seen = new Set<string>();
-        const events = responses.flat().filter((ev) => {
-          const id = String(ev.id ?? '');
-          if (!id || seen.has(id) || !ev.date) return false;
-          seen.add(id);
-          return formatDateWibCompact(ev.date) === dateCompact;
-        });
+        const events = responses
+          .flatMap((r) => r.events)
+          .filter((ev) => {
+            const id = String(ev.id ?? '');
+            if (!id || seen.has(id) || !ev.date) return false;
+            seen.add(id);
+            return formatDateWibCompact(ev.date) === dateCompact;
+          });
 
         const matches: MatchItem[] = events.map((ev) => {
           const comp = ev.competitions?.[0];
@@ -279,15 +290,43 @@ export async function GET(request: Request) {
           };
         });
 
-        if (matches.length === 0) return null;
-        return { ...lg, matches };
+        if (matches.length === 0) return { group: null, failed };
+        return { group: { ...lg, matches }, failed };
       } catch {
-        return null;
+        return { group: null, failed: true };
       }
     }),
   ]);
 
-  const leagues = [idnLeague, ...espnResults].filter((item): item is LeagueGroup => item !== null);
+  const hasUpstreamError = espnResults.some((item) => item.failed);
+  const espnLeagues = espnResults
+    .map((item) => item.group)
+    .filter((item): item is LeagueGroup => item !== null);
+  const leagues = idnLeague ? [idnLeague, ...espnLeagues] : espnLeagues;
+  const hasLive = leagues.some((lg) => lg.matches.some((m) => m.statusType === 'in'));
+
+  let cdnMaxAge: number;
+  let cdnSwr: number;
+
+  if (hasUpstreamError && leagues.length === 0) {
+    cdnMaxAge = 30;
+    cdnSwr = 60;
+  } else if (diffDays < -1) {
+    cdnMaxAge = 86400; // Lampau (> H-1): 24 jam
+    cdnSwr = 604800;   // 7 hari
+  } else if (hasLive) {
+    cdnMaxAge = 120;   // Ada laga live (termasuk laga larut malam H-1 WIB): 2 menit
+    cdnSwr = 180;
+  } else if (diffDays === -1) {
+    cdnMaxAge = 1800;  // Kemarin (H-1): 30 menit
+    cdnSwr = 86400;    // 24 jam
+  } else if (diffDays > 0) {
+    cdnMaxAge = 3600;  // Mendatang: 1 jam
+    cdnSwr = 21600;    // 6 jam
+  } else {
+    cdnMaxAge = 600;   // Hari ini tanpa laga live: 10 menit
+    cdnSwr = 1200;
+  }
 
   return NextResponse.json(
     { leagues },
